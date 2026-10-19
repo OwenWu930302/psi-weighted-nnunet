@@ -20,6 +20,9 @@
   weighted_cases_same_loss_ACDC.csv      每個被加權病例：加權前 / 後 Dice（整體與各結構）、Δ、提升或下降
   weighted_cases_same_loss_BTCV.csv      同上
   weighted_cases_same_loss_summary.csv   每個專家一列：例數、平均 Dice、Δ、提升 / 下降例數、Wilcoxon p
+  weighted_cases_same_loss_<資料集>_all.csv  所有訓練病例（含未加權），欄位 weighted = 是 / 否
+  weighted_cases_same_loss_compare.csv   每個專家：加權組 Δ vs 未加權組 Δ，以及兩組差距
+                                         （未加權組 = 參考線：扣掉兩個模型整體的偏移，剩下的才是加權本身的效果）
 
 聚合規則（與 final_report.py 相同）：
   - 任一方為 nan 的「病例 × 結構」兩邊都排除，再取各結構平均
@@ -36,7 +39,7 @@ import warnings
 
 import numpy as np
 import pandas as pd
-from scipy.stats import wilcoxon
+from scipy.stats import mannwhitneyu, wilcoxon
 
 H = os.environ.get('PSI_ROOT', os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 RES = os.environ.get('nnUNet_results') or f'{H}/nnUNet_data/nnUNet_results'
@@ -53,9 +56,12 @@ EXPERTS = {
              ('psi6w3', 'nnUNetTrainer_500epochs_psi6w3', 'wcases_psi6_cc.csv'),
              ('psi7w3', 'nnUNetTrainer_500epochs_psi7w3', 'wcases_psi7_genus.csv'),
              ('psi10w3', 'nnUNetTrainer_500epochs_psi10w3', 'wcases_acdc_psi10_centroid.csv')],
-    'BTCV': [('psi1w3', 'nnUNetTrainer_btcv_psi1w3', 'wcases_btcv_psi1_convex.csv'),
-             ('psi6w3', 'nnUNetTrainer_btcv_psi6w3', 'wcases_btcv_psi6_cc.csv'),
-             ('psi8w3', 'nnUNetTrainer_btcv_psi8w3', 'wcases_btcv_psi8_rotation.csv')],
+    # BTCV 使用新版專家（*ps，每個 batch 都逐張計算 loss，與 allctrl 只差在 ×3 加權）；
+    # 舊版 psi*w3 約 20–28% 的 batch 走官方路徑（整批 Dice），與 allctrl 不只差在加權，不列入。
+    # 尚未訓練完 5 折的專家會自動略過。
+    'BTCV': [('psi1w3ps', 'nnUNetTrainer_btcv_psi1w3ps', 'wcases_btcv_psi1_convex.csv'),
+             ('psi6w3ps', 'nnUNetTrainer_btcv_psi6w3ps', 'wcases_btcv_psi6_cc.csv'),
+             ('psi8w3ps', 'nnUNetTrainer_btcv_psi8w3ps', 'wcases_btcv_psi8_rotation.csv')],
 }
 
 
@@ -80,6 +86,18 @@ def paired(a, b):
 def load_acdc(trainer):
     f = f'{RES}/Dataset116_ACDC/{trainer}__nnUNetPlans__2d/fold_all/validation/summary.json'
     return {'all': read_summary(f)} if os.path.exists(f) else None
+
+
+def expected_folds():
+    """BTCV 每個病例參與訓練的折（splits_final.json）"""
+    f = f'{PRE}/Dataset115_BTCV/splits_final.json'
+    if not os.path.exists(f):
+        return None
+    out = {}
+    for k, sp in enumerate(json.load(open(f))):
+        for c in sp['train']:
+            out.setdefault(c, set()).add(k)
+    return out
 
 
 def load_btcv(trainer):
@@ -109,7 +127,7 @@ def case_scores(ctrl, expt, case, n_org):
 def main():
     os.makedirs(OUT, exist_ok=True)
     loader = {'ACDC': load_acdc, 'BTCV': load_btcv}
-    summary = []
+    summary, compare = [], []
     for ds in ('ACDC', 'BTCV'):
         org = ORG[ds]
         C = loader[ds](CTRL[ds])
@@ -117,23 +135,36 @@ def main():
             hint = '（請先執行 analysis/predict_btcv_trainfit.sh）' if ds == 'BTCV' else ''
             print(f'⚠ {ds}：找不到對照組 {CTRL[ds]} 的預測，略過{hint}')
             continue
-        rows = []
+        rows, rows_all = [], []
+        EXP = expected_folds() if ds == 'BTCV' else None
         for name, trainer, lf in EXPERTS[ds]:
+            incomplete = []
             E = loader[ds](trainer)
             if E is None:
                 print(f'⚠ {ds} {name}：找不到預測，略過')
                 continue
             cases = sorted(pd.read_csv(f'{TF}/{lf}')['case'].astype(str))
+            wset = set(cases)
+            # 所有有配對預測的病例（加權 + 未加權）
+            all_cases = sorted({c for k in C for c in C[k]} & {c for k in E for c in E[k]})
             deltas = []
-            for c in cases:
+            for c in sorted(set(all_cases) | wset):
                 b, a, nf = case_scores(C, E, c, len(org))
                 if b is None:
-                    print(f'  ⚠ {ds} {name} {c}：沒有可配對的預測')
+                    if c in wset:
+                        print(f'  ⚠ {ds} {name} {c}：沒有可配對的預測')
+                    continue
+                if ds == 'BTCV' and EXP is not None and nf < len(EXP.get(c, ())):
+                    # 尚未被所有訓練它的折預測完（例如推論中斷）→ 不列入，避免只用部分折的平均
+                    if c in wset:
+                        print(f'  ⚠ {ds} {name} {c}：只有 {nf}/{len(EXP[c])} 折有預測，不列入')
+                    else:
+                        incomplete.append(c)
                     continue
                 bm, am = np.nanmean(b), np.nanmean(a)
                 d = am - bm
-                deltas.append(d)
                 r = {'expert': name, 'list_file': lf, 'case': c,
+                     'weighted': '是' if c in wset else '否',
                      'control': CTRL[ds].replace('nnUNetTrainer_', ''),
                      'n_folds': nf if ds == 'BTCV' else 'fold_all',
                      'before_control': bm, 'after_expert': am, 'delta': d,
@@ -142,7 +173,26 @@ def main():
                     r[f'{o}_before'] = b[i]
                     r[f'{o}_after'] = a[i]
                     r[f'{o}_delta'] = a[i] - b[i]
-                rows.append(r)
+                rows_all.append(r)
+                if c in wset:
+                    deltas.append(d)
+                    rows.append({k: v for k, v in r.items() if k != 'weighted'})
+            if incomplete:
+                print(f'  （{ds} {name}：{len(incomplete)} 個未加權病例的預測尚不完整，未列入；'
+                      f'補跑 predict_btcv_trainfit.sh all {name} 後重跑本程式）')
+            # 加權組 vs 未加權組
+            dw = np.array([r['delta'] for r in rows_all if r['expert'] == name and r['weighted'] == '是'])
+            du = np.array([r['delta'] for r in rows_all if r['expert'] == name and r['weighted'] == '否'])
+            if len(du):
+                compare.append({'dataset': ds, 'expert': name, 'control': CTRL[ds].replace('nnUNetTrainer_', ''),
+                                'n_weighted': len(dw), 'delta_weighted': dw.mean(),
+                                '加權組_提升': int((dw > 0).sum()), '加權組_下降': int((dw < 0).sum()),
+                                'n_unweighted': len(du), 'delta_unweighted': du.mean(),
+                                '未加權組_提升': int((du > 0).sum()), '未加權組_下降': int((du < 0).sum()),
+                                'weighted_minus_unweighted': dw.mean() - du.mean(),
+                                'mannwhitney_p': float(mannwhitneyu(dw, du).pvalue)})
+            else:
+                print(f'  （{ds} {name}：沒有未加權病例的預測，略過加權組 vs 未加權組比較）')
             d = np.array(deltas)
             p = float(wilcoxon(d).pvalue) if len(d) > 1 and np.any(d != 0) else np.nan
             sub = [r for r in rows if r['expert'] == name]
@@ -158,6 +208,10 @@ def main():
         f = f'{OUT}/weighted_cases_same_loss_{ds}.csv'
         pd.DataFrame(rows).to_csv(f, index=False, encoding='utf-8-sig', float_format='%.4f')
         print(f'→ {f}（{len(rows)} 列）')
+        if any(r['weighted'] == '否' for r in rows_all):
+            f = f'{OUT}/weighted_cases_same_loss_{ds}_all.csv'
+            pd.DataFrame(rows_all).to_csv(f, index=False, encoding='utf-8-sig', float_format='%.4f')
+            print(f'→ {f}（{len(rows_all)} 列，含未加權病例）')
 
     S = pd.DataFrame(summary)
     S.to_csv(f'{OUT}/weighted_cases_same_loss_summary.csv', index=False, encoding='utf-8-sig', float_format='%.4f')
@@ -166,6 +220,13 @@ def main():
     if len(S):
         print(S[['dataset', 'expert', 'control', 'n_weighted', 'before_control', 'after_expert',
                  'delta', '提升', '下降', 'wilcoxon_p']].to_string(index=False, float_format=lambda v: f'{v:.4f}'))
+    if compare:
+        K = pd.DataFrame(compare)
+        K.to_csv(f'{OUT}/weighted_cases_same_loss_compare.csv', index=False, encoding='utf-8-sig', float_format='%.4f')
+        print('\n加權組 vs 未加權組（同一對模型；未加權組的 Δ = 兩模型整體偏移，差距 = 加權本身的效果）')
+        print(K[['dataset', 'expert', 'n_weighted', 'delta_weighted', '加權組_提升', '加權組_下降',
+                 'n_unweighted', 'delta_unweighted', '未加權組_提升', '未加權組_下降',
+                 'weighted_minus_unweighted', 'mannwhitney_p']].to_string(index=False, float_format=lambda v: f'{v:.4f}'))
     print(f'\n輸出目錄：{OUT}')
 
 

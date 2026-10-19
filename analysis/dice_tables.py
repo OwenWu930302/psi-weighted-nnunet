@@ -54,6 +54,9 @@ MODELS = {
         'psi8w3':   ('nnUNetTrainer_btcv_psi8w3',  f'{H}/btcv_test_pred/nnUNetTrainer_btcv_psi8w3'),
         'w1ctrl':   ('nnUNetTrainer_btcv_w1ctrl',  f'{H}/btcv_test_pred/nnUNetTrainer_btcv_w1ctrl'),
         'allctrl':   ('nnUNetTrainer_btcv_allctrl',  f'{H}/btcv_test_pred/nnUNetTrainer_btcv_allctrl'),
+        'psi1w3ps': ('nnUNetTrainer_btcv_psi1w3ps', f'{H}/btcv_test_pred/nnUNetTrainer_btcv_psi1w3ps'),
+        'psi6w3ps': ('nnUNetTrainer_btcv_psi6w3ps', f'{H}/btcv_test_pred/nnUNetTrainer_btcv_psi6w3ps'),
+        'psi8w3ps': ('nnUNetTrainer_btcv_psi8w3ps', f'{H}/btcv_test_pred/nnUNetTrainer_btcv_psi8w3ps'),
     },
     'ACDC': {
         'baseline': ('nnUNetTrainer_500epochs',         f'{H}/nnUNet/acdc_test_pred'),

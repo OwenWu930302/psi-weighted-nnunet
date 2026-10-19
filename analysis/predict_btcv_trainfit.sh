@@ -23,10 +23,14 @@
 #   source <倉庫>/env.sh
 #   bash analysis/predict_btcv_trainfit.sh            # 先推被加權的病例
 #   bash analysis/predict_btcv_trainfit.sh all        # 之後補齊全部訓練病例
+#   bash analysis/predict_btcv_trainfit.sh weighted psi1w3ps    # 只推指定的模型（可列多個）
+#   預設模型：allctrl psi1w3 psi6w3 psi8w3；新版專家為 psi1w3ps / psi6w3ps / psi8w3ps
 # ============================================================
 set -e
 : "${PSI_ROOT:?請先 source env.sh}"
 MODE=${1:-weighted}
+shift || true
+MODELS=${*:-allctrl psi1w3 psi6w3 psi8w3}
 [ "$MODE" = weighted ] || [ "$MODE" = all ] || { echo "模式只能是 weighted 或 all"; exit 1; }
 RAW=$nnUNet_raw/Dataset115_BTCV
 SPLIT=$nnUNet_preprocessed/Dataset115_BTCV/splits_final.json
@@ -45,12 +49,12 @@ declare -A LIST=(
 
 for k in 0 1 2 3 4; do
   TRAIN=$(python3 -c "import json;print(' '.join(json.load(open('$SPLIT'))[$k]['train']))")
-  for t in allctrl psi1w3 psi6w3 psi8w3; do
+  for t in $MODELS; do
     tr=nnUNetTrainer_btcv_$t
     if [ "$MODE" = all ]; then
       CASES=$TRAIN
     else   # 清單病例 ∩ 本折訓練病例
-      WANT=$(tail -q -n +2 ${LIST[$t]} | cut -d, -f1 | tr -d '\r' | sort -u)
+      WANT=$(tail -q -n +2 ${LIST[${t%ps}]} | cut -d, -f1 | tr -d '\r' | sort -u)   # *ps 與原專家同清單
       CASES=$(for c in $TRAIN; do echo "$WANT" | grep -qx "$c" && echo $c; done; true)
     fi
     d=$IN/$tr/fold_$k

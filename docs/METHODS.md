@@ -153,7 +153,7 @@ $$L = \frac{\sum_i w_i \cdot L_{\text{base+DS}}(x_i)}{\sum_i w_i}, \qquad w_i \i
 | | BTCV | ACDC |
 |---|---|---|
 | batch size | 4 | 56 |
-| 走逐樣本路徑的 batch 比例 | 約 63% | 幾乎 100% |
+| 走逐樣本路徑的 batch 比例 | 舊版約 72–80%；對齊版（*ps）100% | 幾乎 100% |
 
 分離兩者需要「走相同路徑、權重約為 1」的對照組（倍率 1.0001，`nnUNetTrainer_*_ps1ctrl`）。先前的 `nnUNetTrainer_btcv_w1ctrl` 倍率為 1.0，使 `allclose` 恆成立而每個 batch 都走官方路徑，實際上等同 baseline 重訓，僅能作為重訓變異的參考。
 

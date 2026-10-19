@@ -48,6 +48,9 @@ BTCV_TEST = {
     'psi8w3': f'{H}/btcv_test_pred/nnUNetTrainer_btcv_psi8w3',
     'w1ctrl': f'{H}/btcv_test_pred/nnUNetTrainer_btcv_w1ctrl',
     'allctrl': f'{H}/btcv_test_pred/nnUNetTrainer_btcv_allctrl',
+    'psi1w3ps': f'{H}/btcv_test_pred/nnUNetTrainer_btcv_psi1w3ps',
+    'psi6w3ps': f'{H}/btcv_test_pred/nnUNetTrainer_btcv_psi6w3ps',
+    'psi8w3ps': f'{H}/btcv_test_pred/nnUNetTrainer_btcv_psi8w3ps',
 }
 ACDC_TEST = {
     'anchor':  f'{H}/nnUNet/acdc_test_pred',
@@ -64,6 +67,9 @@ BTCV_OOF = {
     'psi8w3': f'{RES}/Dataset115_BTCV/nnUNetTrainer_btcv_psi8w3__nnUNetPlans__2d',
     'w1ctrl': f'{RES}/Dataset115_BTCV/nnUNetTrainer_btcv_w1ctrl__nnUNetPlans__2d',
     'allctrl': f'{RES}/Dataset115_BTCV/nnUNetTrainer_btcv_allctrl__nnUNetPlans__2d',
+    'psi1w3ps': f'{RES}/Dataset115_BTCV/nnUNetTrainer_btcv_psi1w3ps__nnUNetPlans__2d',
+    'psi6w3ps': f'{RES}/Dataset115_BTCV/nnUNetTrainer_btcv_psi6w3ps__nnUNetPlans__2d',
+    'psi8w3ps': f'{RES}/Dataset115_BTCV/nnUNetTrainer_btcv_psi8w3ps__nnUNetPlans__2d',
 }
 ACDC_ANCHOR_DIR = f'{RES}/Dataset116_ACDC/nnUNetTrainer_500epochs__nnUNetPlans__2d'
 

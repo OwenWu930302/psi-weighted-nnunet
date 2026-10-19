@@ -466,3 +466,36 @@ class nnUNetTrainer_btcv_allctrl(nnUNetTrainer_PsiWeighted):
         os.environ['PSI_WEIGHT_CASES'] = os.path.join(_TF, 'wcases_btcv_all.csv')
         os.environ['PSI_WEIGHT_FACTOR'] = '1.0001'
         super().__init__(plans, configuration, fold, dataset_json, device)
+
+
+class _AllPerSampleWeights:
+    """所有權重同乘 1.0001：比例不變，但保證每個 batch 都走逐張路徑"""
+    def _weights_for(self, keys, n):
+        return super()._weights_for(keys, n) * 1.0001
+
+
+class nnUNetTrainer_btcv_psi1w3ps(_AllPerSampleWeights, nnUNetTrainer_PsiWeighted):
+    """BTCV Ψ1 凸包比 ×3，每個 batch 都逐張計算 loss"""
+    NUM_EPOCHS = 1000
+    def __init__(self, plans, configuration, fold, dataset_json, device=torch.device('cuda')):
+        os.environ['PSI_WEIGHT_CASES'] = os.path.join(_TF, 'wcases_btcv_psi1_convex.csv')
+        os.environ['PSI_WEIGHT_FACTOR'] = '3.0'
+        super().__init__(plans, configuration, fold, dataset_json, device)
+
+
+class nnUNetTrainer_btcv_psi6w3ps(_AllPerSampleWeights, nnUNetTrainer_PsiWeighted):
+    """BTCV Ψ6 連通元件 ×3，每個 batch 都逐張計算 loss"""
+    NUM_EPOCHS = 1000
+    def __init__(self, plans, configuration, fold, dataset_json, device=torch.device('cuda')):
+        os.environ['PSI_WEIGHT_CASES'] = os.path.join(_TF, 'wcases_btcv_psi6_cc.csv')
+        os.environ['PSI_WEIGHT_FACTOR'] = '3.0'
+        super().__init__(plans, configuration, fold, dataset_json, device)
+
+
+class nnUNetTrainer_btcv_psi8w3ps(_AllPerSampleWeights, nnUNetTrainer_PsiWeighted):
+    """BTCV Ψ8 旋轉 ×3，每個 batch 都逐張計算 loss"""
+    NUM_EPOCHS = 1000
+    def __init__(self, plans, configuration, fold, dataset_json, device=torch.device('cuda')):
+        os.environ['PSI_WEIGHT_CASES'] = os.path.join(_TF, 'wcases_btcv_psi8_rotation.csv')
+        os.environ['PSI_WEIGHT_FACTOR'] = '3.0'
+        super().__init__(plans, configuration, fold, dataset_json, device)
