@@ -112,11 +112,13 @@ w1ctrl 與 baseline 幾乎相同（Δ −0.0002），量出單純重訓的雜訊
 
 Ψ3 / Ψ9 在 `7_proxy_selection.csv` 的舊版本中曾被標為顯著（AUC 0.306，p = 0.0001）。這是浮點誤差造成的假象，實際反映的是 LV 大小而非包含關係（見 `docs/CODE.md` 第 7.1 節），已於 commit `b35a278` 修正為「恆定」。
 
-### 4.3 REFUGE（n = 400，已計算，尚未訓練專家）
+### 4.3 REFUGE（n = 400）
 
-最低 30% 口徑下，Ψ1（AUC 0.689，p = 1.9e-09）與 Ψ5（AUC 0.301，p = 3.0e-10，反向）顯著。
+最低 30% 口徑下，Ψ1（AUC 0.689，p = 1.9e-09）與 Ψ5（AUC 0.301，p = 3.0e-10，反向）顯著（testing，FunduSegmenter 預測）。
 
-完整數據見 `results/final_report/7_proxy_selection.csv`。
+REFUGE 的專家訓練使用 FunduSegmenter，完整流程與結果見 **[psi-weighted-refuge](https://github.com/OwenWu930302/psi-weighted-refuge)**：proxy 改以 validation 集篩選（選出 Ψ1、Ψ5、Ψ8），Ψ2 / Ψ8 改以模型實際的輸入尺寸 256 重算。
+
+本倉庫的 `results/psi_caselevel/caselevel_refuge.csv` 與 `results/final_report/7_proxy_selection.csv` 保留原 testing 的計算，未更新。
 
 ---
 

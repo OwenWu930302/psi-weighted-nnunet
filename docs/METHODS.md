@@ -45,7 +45,7 @@ nnU-Net 預設的 5 折會逐影像打散，同一病人的 ED / ES 可能跨折
 
 ### 2.3 其他資料集（保留供後續研究）
 
-REFUGE、BUSI、CAMUS 的 Ψ 計算與篩選程式已包含在 `psi/`，目前僅 REFUGE 完成 Ψ 計算與 proxy 篩選。
+REFUGE、BUSI、CAMUS 的 Ψ 計算與篩選程式已包含在 `psi/`。REFUGE 的專家訓練（FunduSegmenter）見 [psi-weighted-refuge](https://github.com/OwenWu930302/psi-weighted-refuge)；BUSI、CAMUS 尚待補齊。
 
 ---
 
