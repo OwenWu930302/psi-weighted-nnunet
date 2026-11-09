@@ -54,11 +54,14 @@ $$L = \frac{\sum_i w_i \cdot L_{\text{CE+Dice}}(x_i)}{\sum_i w_i}, \qquad w_i \i
 | **BTCV** | 腹部 CT | 8 個器官 | 18 訓練 / 12 測試（TransUNet 公開切分） | 完成 |
 | **ACDC** | 心臟 MRI | RV / Myo / LV | 80 / 20 位病人（160 / 40 影像） | 完成 |
 | REFUGE | 眼底彩照 | 視盤 / 視杯 | 400 / 400 / 400（官方 training / validation / testing） | 專家訓練完成，另見 [psi-weighted-refuge](https://github.com/OwenWu930302/psi-weighted-refuge)（FunduSegmenter） |
-| BUSI、CAMUS | 超音波 | — | — | 程式已就緒，預測待補 |
+| BUSI | 乳房超音波 | 腫瘤 | 517 / 130（U-KAN 原作者 80 / 20 切分） | 完成，另見 [psi-weighted-busi](https://github.com/OwenWu930302/psi-weighted-busi)（U-KAN） |
+| CAMUS | 超音波 | — | — | 程式已就緒，預測待補 |
 
 資料本身不包含在倉庫中，請向各資料集官方取得（見 [docs/REPRODUCE.md](docs/REPRODUCE.md)）。
 
 **REFUGE** 使用 FunduSegmenter（RETFound）而非 nnU-Net，流程、程式與結果放在獨立的倉庫：**[psi-weighted-refuge](https://github.com/OwenWu930302/psi-weighted-refuge)**。Ψ 定義、proxy 篩選、加權清單規則與加權 loss 與本倉庫相同。
+
+**BUSI** 使用 U-KAN（AAAI 2025）而非 nnU-Net，流程、程式與結果同樣放在獨立的倉庫：**[psi-weighted-busi](https://github.com/OwenWu930302/psi-weighted-busi)**。
 
 ---
 
