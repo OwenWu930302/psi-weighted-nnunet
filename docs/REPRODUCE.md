@@ -270,10 +270,10 @@ python3 psi/make_weight_lists.py      # 依規則重新產生清單，與第 4 �
 source ~/psi_workspace/psi-weighted-nnunet/env.sh     # 換成你的倉庫路徑
 cd ~
 nohup bash -c '
-  for t in psi1w3 psi6w3 psi8w3; do                                   # BTCV 專家：每個 5 折 × 1000 epochs
+  for t in allctrl psi1w3n psi6w3n psi8w3n; do                       # BTCV 對照組與專家：每個 5 折 × 1000 epochs
     for f in 0 1 2 3 4; do nnUNetv2_train 115 2d $f -tr nnUNetTrainer_btcv_$t --npz; done
   done
-  for t in psi1w3 psi6w3 psi7w3 psi10w3 ps1ctrl; do                  # ACDC 專家與對照組：每個 all × 500 epochs
+  for t in ps1ctrl psi1w3n psi6w3n psi7w3n psi10w3n; do               # ACDC 對照組與專家：每個 all × 500 epochs
     nnUNetv2_train 116 2d all -tr nnUNetTrainer_500epochs_$t --npz
   done
 ' > $PSI_ROOT/train_step7_experts.log 2>&1 &
@@ -284,14 +284,15 @@ nohup bash -c '
 **檢查**（每個模型啟動後都要確認加權生效）：
 
 ```bash
-grep -h "Ψ加權" $nnUNet_results/Dataset116_ACDC/nnUNetTrainer_500epochs_psi10w3__nnUNetPlans__2d/fold_all/training_log_*.txt | head -2
+grep -h "Ψ加權" $nnUNet_results/Dataset116_ACDC/nnUNetTrainer_500epochs_psi10w3n__nnUNetPlans__2d/fold_all/training_log_*.txt | head -2
 ```
 
 | 模型 | 清單 | case 數 | 倍率 | 每輪加權比例 |
 |---|---|---|---|---|
-| BTCV psi1w3 / psi6w3 / psi8w3 | btcv 清單 | 5 / 6 / 5 | 3.0 | 約 20–35%（依折） |
-| ACDC psi1w3 / psi6w3 / psi7w3 | 舊清單 | 48 / 46 / 20 | 3.0 | 約 30% / 29% / 12% |
-| ACDC psi10w3 | Ψ10 清單 | 48 | 3.0 | 約 30% |
+| BTCV psi1w3n / psi6w3n / psi8w3n | btcv 清單 | 5 / 6 / 5 | 3.0 | 約 20–35%（依折） |
+| BTCV allctrl | 全部訓練病例 | 18 | **1.0001** | 100% |
+| ACDC psi1w3n / psi6w3n / psi7w3n | 舊清單 | 48 / 46 / 20 | 3.0 | 約 30% / 29% / 12% |
+| ACDC psi10w3n | Ψ10 清單 | 48 | 3.0 | 約 30% |
 | ACDC ps1ctrl | Ψ1 清單 | 48 | **1.0001** | 約 30% |
 
 `case 數 0` 或比例 0% 代表清單沒有讀到，**立即停止**並檢查第 4 步。
@@ -309,7 +310,7 @@ source ~/psi_workspace/psi-weighted-nnunet/env.sh     # 換成你的倉庫路徑
 cd ~
 
 # BTCV：5 折 ensemble
-for t in nnUNetTrainer nnUNetTrainer_btcv_psi1w3 nnUNetTrainer_btcv_psi6w3 nnUNetTrainer_btcv_psi8w3; do
+for t in nnUNetTrainer nnUNetTrainer_btcv_allctrl nnUNetTrainer_btcv_psi1w3n nnUNetTrainer_btcv_psi6w3n nnUNetTrainer_btcv_psi8w3n; do
   nnUNetv2_predict -i $nnUNet_raw/Dataset115_BTCV/imagesTs -o $PSI_ROOT/btcv_test_pred/$t \
     -d 115 -c 2d -tr $t -f 0 1 2 3 4
 done
@@ -317,7 +318,7 @@ done
 # ACDC：單一模型（all）
 nnUNetv2_predict -i $nnUNet_raw/Dataset116_ACDC/imagesTs -o $PSI_ROOT/nnUNet/acdc_test_pred \
   -d 116 -c 2d -tr nnUNetTrainer_500epochs -f all
-for t in psi1w3 psi6w3 psi7w3 psi10w3 ps1ctrl; do
+for t in ps1ctrl psi1w3n psi6w3n psi7w3n psi10w3n; do
   nnUNetv2_predict -i $nnUNet_raw/Dataset116_ACDC/imagesTs -o $PSI_ROOT/nnUNet/acdc_test_pred_$t \
     -d 116 -c 2d -tr nnUNetTrainer_500epochs_$t -f all
 done
@@ -341,17 +342,17 @@ done
 
 ```bash
 cd $PSI_ROOT/psi-weighted-nnunet
-python3 analysis/dice_tables.py       # → $PSI_ROOT/tree_features/dice_tables/
-python3 analysis/final_report.py      # → $PSI_ROOT/tree_features/final_report/
-python3 analysis/plot_dice.py         # → $PSI_ROOT/figs/
+bash analysis/predict_btcv_trainfit.sh all      # BTCV 訓練集預測（拿該病例訓練的各折模型），約 2–3 小時
+python3 analysis/analyze_nnunet.py             # → $PSI_ROOT/tree_features/analysis_nnunet/（percase/、analysis/）
+python3 analysis/final_report.py               # proxy 篩選（7_proxy_selection）、OOF 與 all 比較（6_cv_vs_all、8_acdc_list_overlap）→ results/psi_selection/
 ```
 
 **預期**（測試集，病例平均 Dice）：
 
-| 資料集 | baseline | Ψ1 | Ψ6 | Ψ7 | Ψ8 | Ψ10 |
-|---|---|---|---|---|---|---|
-| BTCV | 0.8533 | 0.8477 | 0.8412 | — | 0.8506 | — |
-| ACDC | 0.9171 | 0.9241 | 0.9213 | 0.9239 | — | 0.9222 |
+| 資料集 | baseline | 對照組 | Ψ1 | Ψ6 | Ψ7 | Ψ8 | Ψ10 |
+|---|---|---|---|---|---|---|---|
+| BTCV | 0.8533 | 0.8549 | 0.8370 | 0.8352 | — | 0.8305 | — |
+| ACDC | 0.9171 | 0.9203 | 0.9214 | 0.9238 | 0.9202 | — | 0.9211 |
 
 GPU 運算具非確定性，重新訓練的數值可能有約 ±0.01 的差異；倉庫 `results/` 中為原始實驗的輸出。
 

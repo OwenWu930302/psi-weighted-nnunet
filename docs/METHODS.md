@@ -45,7 +45,7 @@ nnU-Net 預設的 5 折會逐影像打散，同一病人的 ED / ES 可能跨折
 
 ### 2.3 其他資料集（保留供後續研究）
 
-REFUGE、BUSI、CAMUS 的 Ψ 計算與篩選程式已包含在 `psi/`。REFUGE 的專家訓練（FunduSegmenter）見 [psi-weighted-refuge](https://github.com/OwenWu930302/psi-weighted-refuge)；BUSI、CAMUS 尚待補齊。
+REFUGE、BUSI、CAMUS 的 Ψ 計算與篩選程式已包含在 `psi/`。REFUGE 的專家訓練（FunduSegmenter）見 [psi-weighted-refuge](https://github.com/OwenWu930302/psi-weighted-refuge)；BUSI 的專家訓練（U-KAN）見 [psi-weighted-busi](https://github.com/OwenWu930302/psi-weighted-busi)；CAMUS 尚待補齊。
 
 ---
 
@@ -125,25 +125,27 @@ $$L_{\text{base}} = L_{CE} + L_{Dice}$$
 l = self.loss(output, target)
 ```
 
-本研究（`nnUNetTrainer_PsiWeighted.py` 第 139–149 行）：
+本研究（`nnUNetTrainer_PsiWeighted.py` 的 `train_step`）：
 
 ```python
 if torch.allclose(w, torch.ones_like(w)):
-    l = self.loss(output, target)            # batch 中無清單病例：同官方
+    l = self.loss(output, target)            # 權重全為 1：同官方
 else:
     total = 0.0
     for i in range(n):
         li = self.loss(self._sample_slice(output, i),
                        self._sample_slice(target, i))
         total = total + w[i] * li            # 清單病例 w = 3
-    l = total / w.sum()                      # 分母為權重和
+    l = total / (w.sum() if self.NORM_BY_WSUM else n)   # 本研究的專家（w3n）：NORM_BY_WSUM = False，除以 n
 ```
 
-$$L = \frac{\sum_i w_i \cdot L_{\text{base+DS}}(x_i)}{\sum_i w_i}, \qquad w_i \in \{1, 3\}$$
+$$L = \frac{1}{n}\sum_{i=1}^{n} w_i \cdot L_{\text{base+DS}}(x_i), \qquad w_i \in \{1, 3\}$$
 
 - 乘的是每張切片的**完整** loss（CE + Dice + deep supervision）
 - 以**病人**為單位：同一病人的所有切片權重相同
-- 分母為權重和，只改變樣本間相對比重，不改變 loss 尺度
+- 分母為 batch 張數 n：權重全為 1 時等於逐張 loss 的平均（即對照組），清單病例使該 batch 的 loss 變大
+- 專家類別（`*w3n`）的所有權重另乘 1.0001（比例仍為 3 : 1），使每個 batch 都走逐張路徑
+- 檔案中另保留舊版類別（除以權重和 Σwᵢ），只為重現舊模型，本研究的結果不使用
 - optimizer、梯度裁剪（12）、混合精度等其餘部分與官方相同
 
 ### 4.3 副作用：逐樣本 Dice
@@ -153,9 +155,11 @@ $$L = \frac{\sum_i w_i \cdot L_{\text{base+DS}}(x_i)}{\sum_i w_i}, \qquad w_i \i
 | | BTCV | ACDC |
 |---|---|---|
 | batch size | 4 | 56 |
-| 走逐樣本路徑的 batch 比例 | 舊版約 72–80%；對齊版（*ps）100% | 幾乎 100% |
+| 走逐樣本路徑的 batch 比例（專家 w3n） | 100% | 100% |
+| 對照組 | `nnUNetTrainer_btcv_allctrl`（全部 18 例 × 1.0001，100%） | `nnUNetTrainer_500epochs_ps1ctrl`（Ψ1 清單 × 1.0001，幾乎 100%） |
 
-分離兩者需要「走相同路徑、權重約為 1」的對照組（倍率 1.0001，`nnUNetTrainer_*_ps1ctrl`）。先前的 `nnUNetTrainer_btcv_w1ctrl` 倍率為 1.0，使 `allclose` 恆成立而每個 batch 都走官方路徑，實際上等同 baseline 重訓，僅能作為重訓變異的參考。
+分離兩者需要「走相同路徑、權重約為 1」的對照組（倍率 1.0001）：與專家只差在 ×3 加權，與 baseline 只差在逐樣本 Dice。
+權重全為 1 時除以 n 與除以 Σwᵢ 相同（倍率 1.0001 時差異小於 0.01%）。倍率 1.0 的 `nnUNetTrainer_btcv_w1ctrl` 會使 `allclose` 恆成立而每個 batch 都走官方路徑，實際上等同 baseline 重訓，不作為對照組。
 
 ---
 
@@ -214,20 +218,20 @@ ACDC 的 Ψ1 / Ψ6 / Ψ7 清單是在補做 5 折之前，以 `all` 模式的訓
 
 - 指標：Dice（nnU-Net `evaluate_folder`）
 - 病例分數：各結構 Dice 的 nanmean
-- 與 baseline 比較時，任一方為 NaN 的「病例 × 結構」兩邊同時排除，確保分母一致（GT 無該結構且預測為空時 Dice 為 NaN）
-- 統計：Wilcoxon signed-rank（配對）
-- 另報告 baseline 最差 30% 病例的改善
+- 比較兩個模型時，任一方為 NaN 的「病例 × 結構」兩邊同時排除，確保分母一致（GT 無該結構且預測為空時 Dice 為 NaN）
+- 統計：Wilcoxon signed-rank（配對）；被加權與未加權病例的比較用 Mann-Whitney U
+- 另報告 baseline 測試集 Dice 最低 30% 病例（low_dice）的變化
 
 ---
 
 ## 7. 已知限制
 
 1. ACDC 最初以 `all` 模式訓練，proxy 篩選基於飽和的訓練集預測；已補做 5 折 OOF，但 Ψ1 / Ψ6 / Ψ7 專家仍是依舊清單訓練。
-2. 逐樣本 Dice 為第二個變因，對照組實驗（ps1ctrl）進行中。
+2. 逐樣本 Dice 為第二個變因，以對照組（ps1ctrl / allctrl）分離；ACDC 對照組本身即顯著優於 baseline。
 3. BTCV 2D 的 batch / patch 與官方規劃器重算結果不同（見 3.1）。
 4. 兩個資料集訓練長度不同（1000 / 500 epochs），各資料集內部一致。
 5. ACDC 為自行隨機切分，SAMA-UNet 原文未公開切分，絕對數值不直接比較。
 6. BTCV 18 / 12 小型測試集與 8 器官評估，nnU-Net Revisited 指出其統計雜訊偏高（折間標準差約 2.6 個百分點）。
-7. ACDC 最初判定 Ψ1 / Ψ6 / Ψ7 顯著時，使用的是**測試集**預測（`run_all_psi.py` 的 `load_acdc()`），存在測試集資訊洩漏。補做 5 折 OOF 後重新篩選，Ψ10 是唯一完全依訓練集篩選的 ACDC 專家。事後以 OOF 重新檢驗，Ψ6、Ψ7 仍顯著，Ψ1 僅達邊緣（見 `docs/RESULTS.md` 第 4.2 節）。
+7. ACDC 最初判定 Ψ1 / Ψ6 / Ψ7 顯著時，使用的是**測試集**預測（`run_all_psi.py` 的 `load_acdc()`），存在測試集資訊洩漏。補做 5 折 OOF 後重新篩選，Ψ10 是唯一完全依訓練集篩選的 ACDC 專家。事後以 OOF 重新檢驗，Ψ6、Ψ7 仍顯著，Ψ1 僅達邊緣（見 `docs/RESULTS.md` 第 5.2 節）。
 8. 在 nnU-Net 的互斥標籤輸出上，Ψ3 / Ψ9 約等於 1（僅隨 LV 大小有 10⁻⁹ 等級的浮點變動）、Ψ4 / Ψ5 恆為 0，屬算式設計造成的結構性恆定，而非模型不犯錯（見 `docs/CODE.md` 第 7.1 節）。
 9. BTCV 輸入為 TransUNet 前處理後的資料（強度 0–1、間距 1 mm），非原始 HU 值與真實間距。

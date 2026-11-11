@@ -1,0 +1,8 @@
+﻿dataset,expert,n_weighted,delta_weighted,n_unweighted,delta_unweighted,weighted_minus_unweighted,mannwhitney_p
+ACDC,psi1w3n,48,0.0110,112,-0.0002,0.0113,0.0000
+ACDC,psi6w3n,46,0.0063,114,-0.0047,0.0110,0.0000
+ACDC,psi7w3n,20,0.0132,140,0.0018,0.0115,0.0000
+ACDC,psi10w3n,48,0.0081,112,-0.0034,0.0115,0.0000
+BTCV,psi1w3n,5,0.0012,13,-0.0064,0.0076,0.0002
+BTCV,psi6w3n,6,-0.0024,12,-0.0113,0.0089,0.0001
+BTCV,psi8w3n,5,-0.0020,13,-0.0107,0.0087,0.0002

@@ -1,8 +1,0 @@
-﻿dataset,expert,control,n_prominent,delta_prominent,明顯組_提升,明顯組_下降,n_other,delta_other,其他_提升,其他_下降,prominent_minus_other,mannwhitney_p
-ACDC,psi1w3n,ps1ctrl,11,0.0056,5,6,29,-0.0005,12,17,0.0060,1.0000
-ACDC,psi6w3n,ps1ctrl,20,0.0055,10,10,20,0.0016,15,5,0.0039,0.5075
-ACDC,psi7w3n,ps1ctrl,9,0.0012,4,5,31,-0.0005,13,18,0.0017,1.0000
-ACDC,psi10w3n,ps1ctrl,10,0.0060,6,4,30,-0.0009,10,20,0.0069,0.2292
-BTCV,psi1w3n,allctrl,3,-0.0190,1,2,9,-0.0175,0,9,-0.0016,0.8636
-BTCV,psi6w3n,allctrl,2,-0.0145,0,2,10,-0.0207,2,8,0.0062,0.7576
-BTCV,psi8w3n,allctrl,0,,0,0,12,-0.0243,1,11,,

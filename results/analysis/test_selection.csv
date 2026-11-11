@@ -1,0 +1,8 @@
+﻿dataset,expert,psi,threshold,n_test,n_prominent,n_low_dice,n_hit,n_false_pick,n_missed,coverage,precision
+ACDC,psi1w3n,psi1_convex,>= 1.35495,40,11,12,7,4,5,0.5833,0.6364
+ACDC,psi6w3n,psi6_cc,> 0,40,20,12,9,11,3,0.7500,0.4500
+ACDC,psi7w3n,psi7_genus,> 0,40,9,12,6,3,6,0.5000,0.6667
+ACDC,psi10w3n,psi10_centroid,<= 0.0772798,40,10,12,5,5,7,0.4167,0.5000
+BTCV,psi1w3n,psi1_convex,>= 1.36336,12,3,4,1,2,3,0.2500,0.3333
+BTCV,psi6w3n,psi6_cc,>= 14,12,2,4,2,0,2,0.5000,1.0000
+BTCV,psi8w3n,psi8_rotation,>= 0.262815,12,0,4,0,0,4,0.0000,0.0000

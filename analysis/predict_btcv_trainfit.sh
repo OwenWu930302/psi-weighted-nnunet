@@ -24,13 +24,13 @@
 #   bash analysis/predict_btcv_trainfit.sh            # 先推被加權的病例
 #   bash analysis/predict_btcv_trainfit.sh all        # 之後補齊全部訓練病例
 #   bash analysis/predict_btcv_trainfit.sh weighted psi1w3ps    # 只推指定的模型（可列多個）
-#   預設模型：allctrl psi1w3 psi6w3 psi8w3；新版專家為 psi1w3ps / psi6w3ps / psi8w3ps
+#   預設模型：allctrl psi1w3n psi6w3n psi8w3n（本研究結果使用）；舊版 psi*w3 / psi*w3ps 可指定名稱
 # ============================================================
 set -e
 : "${PSI_ROOT:?請先 source env.sh}"
 MODE=${1:-weighted}
 shift || true
-MODELS=${*:-allctrl psi1w3 psi6w3 psi8w3}
+MODELS=${*:-allctrl psi1w3n psi6w3n psi8w3n}
 [ "$MODE" = weighted ] || [ "$MODE" = all ] || { echo "模式只能是 weighted 或 all"; exit 1; }
 RAW=$nnUNet_raw/Dataset115_BTCV
 SPLIT=$nnUNet_preprocessed/Dataset115_BTCV/splits_final.json
@@ -54,7 +54,8 @@ for k in 0 1 2 3 4; do
     if [ "$MODE" = all ]; then
       CASES=$TRAIN
     else   # 清單病例 ∩ 本折訓練病例
-      WANT=$(tail -q -n +2 ${LIST[${t%ps}]} | cut -d, -f1 | tr -d '\r' | sort -u)   # *ps 與原專家同清單
+      key=${t%ps}; key=${key%n}                                   # *ps、*n 與原專家同清單
+      WANT=$(tail -q -n +2 ${LIST[$key]} | cut -d, -f1 | tr -d '\r' | sort -u)
       CASES=$(for c in $TRAIN; do echo "$WANT" | grep -qx "$c" && echo $c; done; true)
     fi
     d=$IN/$tr/fold_$k

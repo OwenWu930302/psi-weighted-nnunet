@@ -65,6 +65,7 @@ nnU-Net 會自動掃描此資料夾中的類別，因此以 `-tr <類別名>` �
 | `FACTOR_ENV` | `'PSI_WEIGHT_FACTOR'` | 倍率的環境變數名稱 |
 | `DEFAULT_FACTOR` | `3.0` | 未指定倍率時的預設值 |
 | `NUM_EPOCHS` | `500` | 訓練長度，子類別可覆寫 |
+| `NORM_BY_WSUM` | `True` | loss 的分母：`True` 除以 Σwᵢ（舊版類別），`False` 除以 n（本研究的專家 `*w3n`） |
 
 **方法**
 
@@ -101,22 +102,24 @@ else:
         li = self.loss(self._sample_slice(output, i),
                        self._sample_slice(target, i))
         total = total + w[i] * li
-    l = total / w.sum()                           # 路徑 B：逐樣本加權
+    l = total / (w.sum() if self.NORM_BY_WSUM else n)   # 路徑 B：逐樣本加權
 ```
 
-$$L = \frac{\sum_i w_i \cdot L_{CE+Dice+DS}(x_i)}{\sum_i w_i}$$
+本研究的專家（`*w3n`，`NORM_BY_WSUM = False`）：
+
+$$L = \frac{1}{n}\sum_{i=1}^{n} w_i \cdot L_{CE+Dice+DS}(x_i)$$
 
 | 設計 | 原因 |
 |---|---|
 | 乘在**完整** loss 上 | `self.loss` 已含 CE、Dice 與 deep supervision，逐樣本呼叫即可，不需改動官方 loss |
-| 分母為 `w.sum()` 而非 `n` | 只改變樣本間相對比重，loss 尺度不變；若用 `n`，等同暗中提高學習率 |
+| 分母為 `n`（w3n） | 權重全為 1 時等於逐張 loss 的平均（即對照組），清單病例會使該 batch 的 loss 變大。舊版類別除以 `w.sum()`（只改變相對比重、loss 尺度不變），保留以重現舊模型，本研究的結果不使用 |
 | 路徑 A 的捷徑 | batch 中無清單病例時與官方完全相同，且較快 |
 
 **副作用**：路徑 B 中，Dice 由「整個 batch 聚合」變為「逐樣本計算」，是加權之外的第二個變因。
 
 | | BTCV（batch 4） | ACDC（batch 56） |
 |---|---|---|
-| 走路徑 B 的 batch 比例 | 舊版約 72–80%；對齊版（*ps）100% | 幾乎 100% |
+| 走路徑 B 的 batch 比例 | 專家 w3n 與對照組 allctrl：100% | 專家 w3n：100%；對照組 ps1ctrl：幾乎 100% |
 
 **倍率 1.0 的陷阱**：倍率為 1.0 時 `w` 恆為 1，永遠走路徑 A，等同 baseline 重訓。因此要分離逐樣本 Dice 的效果，對照組必須用 **1.0001**。
 
@@ -124,20 +127,23 @@ $$L = \frac{\sum_i w_i \cdot L_{CE+Dice+DS}(x_i)}{\sum_i w_i}$$
 
 子類別只設定三項：清單路徑、倍率、訓練長度。清單資料夾 `_TF = $PSI_ROOT/tree_features`；未設定 `PSI_ROOT` 時，由 trainer 檔案位置往上推 7 層（即 `$PSI_ROOT/nnUNet/...` 的工作區）。
 
-| 類別 | 清單 | 倍率 | epochs | 設定方式 |
-|---|---|---|---|---|
-| `nnUNetTrainer_500epochs_psi1w3` | `wcases_psi1_convex.csv`（48） | 3.0（預設） | 500（繼承） | `setdefault` |
-| `nnUNetTrainer_500epochs_psi6w3` | `wcases_psi6_cc.csv`（46） | 3.0（預設） | 500（繼承） | `setdefault` |
-| `nnUNetTrainer_500epochs_psi7w3` | `wcases_psi7_genus.csv`（20） | 3.0（預設） | 500（繼承） | `setdefault` |
-| `nnUNetTrainer_500epochs_psi10w3` | `wcases_acdc_psi10_centroid.csv`（48，反向） | 3.0 | 500 | 直接賦值 |
-| `nnUNetTrainer_500epochs_ps1ctrl` | `wcases_psi1_convex.csv`（48） | **1.0001** | 500 | 直接賦值 |
-| `nnUNetTrainer_btcv_psi1w3` | `wcases_btcv_psi1_convex.csv`（5） | 3.0 | 1000 | 直接賦值 |
-| `nnUNetTrainer_btcv_psi6w3` | `wcases_btcv_psi6_cc.csv`（6） | 3.0 | 1000 | 直接賦值 |
-| `nnUNetTrainer_btcv_psi8w3` | `wcases_btcv_psi8_rotation.csv`（5） | 3.0 | 1000 | 直接賦值 |
-| `nnUNetTrainer_btcv_w1ctrl` | 同 psi8 | 1.0 | 1000 | 直接賦值 |
+本研究結果使用的類別（皆為直接賦值）：
 
-- `ps1ctrl`：真正的對照組，走與 Ψ1 專家相同的逐樣本路徑，但權重約為 1
-- `w1ctrl`：倍率 1.0，因 1.3 所述陷阱而**非有效對照組**，僅代表 baseline 重訓的雜訊
+| 類別 | 清單 | 倍率 | 分母 | epochs |
+|---|---|---|---|---|
+| `nnUNetTrainer_500epochs_psi1w3n` | `wcases_psi1_convex.csv`（48） | 3.0（×1.0001） | n | 500 |
+| `nnUNetTrainer_500epochs_psi6w3n` | `wcases_psi6_cc.csv`（46） | 3.0（×1.0001） | n | 500 |
+| `nnUNetTrainer_500epochs_psi7w3n` | `wcases_psi7_genus.csv`（20） | 3.0（×1.0001） | n | 500 |
+| `nnUNetTrainer_500epochs_psi10w3n` | `wcases_acdc_psi10_centroid.csv`（48，反向） | 3.0（×1.0001） | n | 500 |
+| `nnUNetTrainer_500epochs_ps1ctrl` | `wcases_psi1_convex.csv`（48） | **1.0001** | Σw（權重 ≈ 1，等同 n） | 500 |
+| `nnUNetTrainer_btcv_psi1w3n` | `wcases_btcv_psi1_convex.csv`（5） | 3.0（×1.0001） | n | 1000 |
+| `nnUNetTrainer_btcv_psi6w3n` | `wcases_btcv_psi6_cc.csv`（6） | 3.0（×1.0001） | n | 1000 |
+| `nnUNetTrainer_btcv_psi8w3n` | `wcases_btcv_psi8_rotation.csv`（5） | 3.0（×1.0001） | n | 1000 |
+| `nnUNetTrainer_btcv_allctrl` | `wcases_btcv_all.csv`（全部 18） | **1.0001** | Σw（權重相同，等同 n） | 1000 |
+
+- 「×1.0001」：`_AllPerSampleWeights` 把所有權重同乘 1.0001（比例仍為 3 : 1），保證每個 batch 都走路徑 B，與對照組相同
+- 對照組與專家只差在 ×3 加權；與 baseline 只差在逐樣本 Dice
+- 檔案中另保留舊版類別（`*w3`、`*w3ps`、`w1ctrl`，除以 Σwᵢ），只為重現舊模型
 
 **訓練長度的等價性**：ACDC baseline 使用官方 `nnUNetTrainer_500epochs`，專家繼承 `nnUNetTrainer` 並以 `num_epochs = 500` 覆寫，兩者訓練長度相同。
 
@@ -327,7 +333,7 @@ nnU-Net 的輸出是**互斥**的標籤圖（每個像素只有一個標籤）�
 
 ### 7.3 ACDC 舊專家使用 `setdefault` 設定清單
 
-`psi1w3`、`psi6w3`、`psi7w3` 以 `os.environ.setdefault` 設定清單、倍率沿用預設 3.0。若同一個終端機先前設過 `PSI_WEIGHT_CASES` 或 `PSI_WEIGHT_FACTOR`，會沿用舊值而非預期的清單。BTCV 與後來新增的類別已改用直接賦值。實際使用的清單與倍率以各次訓練 log 的 `[Ψ加權] 清單 ...` 為準。
+（僅影響舊版類別；本研究結果使用的 `*w3n` 與對照組皆為直接賦值。）舊版 `psi1w3`、`psi6w3`、`psi7w3` 以 `os.environ.setdefault` 設定清單、倍率沿用預設 3.0。若同一個終端機先前設過 `PSI_WEIGHT_CASES` 或 `PSI_WEIGHT_FACTOR`，會沿用舊值而非預期的清單。BTCV 與後來新增的類別已改用直接賦值。實際使用的清單與倍率以各次訓練 log 的 `[Ψ加權] 清單 ...` 為準。
 
 ### 7.4 路徑設定（已處理）
 
