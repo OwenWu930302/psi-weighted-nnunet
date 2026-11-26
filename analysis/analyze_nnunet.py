@@ -1,6 +1,6 @@
 """
 ACDC / BTCV（nnU-Net）：baseline、對照組（權重 1）、Ψ 專家（×3，loss ÷ n = w3n）
-格式與 psi-weighted-busi 的 results/ 相同。
+格式與 psi-weighted-ukan 的 results/ 相同。
 
 模型
   baseline  官方 nnU-Net
