@@ -58,7 +58,7 @@ $$L = \frac{1}{n}\sum_{i=1}^{n} w_i \cdot L_{\text{CE+Dice}}(x_i), \qquad w_i \i
 | **ACDC** | 心臟 MRI | RV / Myo / LV | 80 / 20 位病人（160 / 40 影像） | 完成 |
 | REFUGE | 眼底彩照 | 視盤 / 視杯 | 400 / 400 / 400（官方 training / validation / testing） | 專家訓練完成，另見 [psi-weighted-refuge](https://github.com/OwenWu930302/psi-weighted-refuge)（FunduSegmenter） |
 | BUSI | 乳房超音波 | 腫瘤 | 517 / 130（U-KAN 原作者 80 / 20 切分） | 完成，另見 [psi-weighted-ukan](https://github.com/OwenWu930302/psi-weighted-ukan)（U-KAN）、[psi-weighted-hsam](https://github.com/OwenWu930302/psi-weighted-hsam)（H-SAM） |
-| CAMUS | 超音波 | — | — | 程式已就緒，預測待補 |
+
 
 資料本身不包含在倉庫中，請向各資料集官方取得（見 [docs/REPRODUCE.md](docs/REPRODUCE.md)）。
 
